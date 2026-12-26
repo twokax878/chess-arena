@@ -11,6 +11,7 @@
     "build:pages": "vite build --mode pages"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "chess.js": "^1.4.0",
     "stockfish": "^17.1.0",
     "ws": "^8.23.4"

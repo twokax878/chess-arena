@@ -1,12 +1,14 @@
 // Клиент онлайн-сервера: регистрация по нику, переподключение, рейтинги по режимам, очередь результатов.
 import { store } from './storage.js';
+import { SbSocket, SB_ENABLED } from './sb.js';
 
 const listeners = new Map();
 let ws = null;
 let retry = 0;
 const CATS = ['bullet', 'blitz', 'rapid', 'puzzle', 'nardy'];
-// Сборка для GitHub Pages: сервера нет, всё хранится в браузере
-export const OFFLINE = import.meta.env.VITE_OFFLINE === '1';
+// Сайт на GitHub Pages ходит в Supabase (SUPA). Без Supabase и сервера — офлайн-демо (OFFLINE).
+export const SUPA = SB_ENABLED;
+export const OFFLINE = !SUPA && import.meta.env.VITE_OFFLINE === '1';
 
 function emit(type, m) { for (const fn of [...(listeners.get(type) || [])]) fn(m); }
 
@@ -40,6 +42,13 @@ export const net = {
     }
     store.set('pendingName', name);
     if (net.connected) hello(); else net.connect();
+    // Supabase недоступен — пускаем на сайт без онлайна, боты и практика работают
+    if (SUPA) setTimeout(() => {
+      if (store.get('pendingName', '') === name && !net.me?.id) {
+        store.set('nickname', name); store.set('pendingName', '');
+        emit('me', { type: 'me', player: { name, ratings: net.ratings() } });
+      }
+    }, 8000);
   },
 
   connect() {
@@ -47,7 +56,7 @@ export const net = {
     if (!net.hasName() && !store.get('pendingName', '')) return;
     if (ws && ws.readyState <= 1) return;
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    ws = new WebSocket(`${proto}://${location.host}/ws`);
+    ws = SUPA ? new SbSocket() : new WebSocket(`${proto}://${location.host}/ws`);
     ws.onopen = () => { net.connected = true; retry = 0; hello(); emit('status', true); };
     ws.onmessage = (e) => {
       let m; try { m = JSON.parse(e.data); } catch { return; }
@@ -57,7 +66,13 @@ export const net = {
         store.set('nickname', m.player.name);
         store.set('pendingName', '');
       }
-      if (m.type === 'authError') store.set('pendingName', '');
+      if (m.type === 'authError') {
+        // сохранённый ник занят кем-то на общем сервере — попросим выбрать новый
+        if (m.code === 'taken' && !store.get('pendingName', '') && net.hasName()) {
+          store.set('nickname', ''); store.set('me2', null); location.reload(); return;
+        }
+        store.set('pendingName', '');
+      }
       if (m.type === 'botApplied' || m.type === 'puzzleApplied') {
         store.set('pending', store.get('pending', []).filter((r) => r.key !== m.key));
       }

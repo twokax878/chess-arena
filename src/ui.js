@@ -33,10 +33,11 @@ const RULES = {
     ],
   },
 };
-export function rulesBox(kind) {
+export function rulesBox(kind, defaultOpen = true, scope = kind) {
   const r = RULES[kind];
-  const open = localStorage.getItem(`chess.rulesOpen.${kind}`) !== '0';
-  return `<details class="rules-box" data-rules="${kind}" ${open ? 'open' : ''}><summary>📖 ${r.title}</summary>
+  const saved = localStorage.getItem(`chess.rulesOpen.${scope}`);
+  const open = saved == null ? defaultOpen : saved !== '0';
+  return `<details class="rules-box" data-rules="${scope}" ${open ? 'open' : ''}><summary>📖 ${r.title}</summary>
     <ul>${r.items.map(([i, t]) => `<li><span class="ri">${i}</span><span>${t}</span></li>`).join('')}</ul></details>`;
 }
 document.addEventListener('toggle', (e) => {

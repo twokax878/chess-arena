@@ -1,5 +1,5 @@
 // Заглушка онлайн-разделов для демо-версии без сервера (GitHub Pages).
-import { net } from './net.js';
+import { net, SUPA } from './net.js';
 import { view, go, CAT_LABEL, CAT_ICON } from './ui.js';
 
 const TITLES = {
@@ -14,8 +14,8 @@ export function offlinePage(name) {
       <div class="side-card offline-card">
         <div class="off-ico">🌐</div>
         <div>
-          <h2>Доступно в полной версии с сервером</h2>
-          <p class="muted">Это демо-версия на GitHub Pages: здесь нет онлайн-сервера, поэтому игра с людьми, друзья, турниры и мировой рейтинг отключены. Боты, тренер, практика и разбор партий работают полностью.</p>
+          <h2>${SUPA ? 'Турниры скоро появятся' : 'Доступно в полной версии с сервером'}</h2>
+          <p class="muted">${SUPA ? 'На этом сайте уже работают онлайн-партии, друзья и мировой рейтинг. Турниры-арены пока есть только в версии с собственным сервером.' : `Это демо-версия на GitHub Pages: здесь нет онлайн-сервера, поэтому игра с людьми, друзья, турниры и мировой рейтинг отключены. Боты, тренер, практика и разбор партий работают полностью.`}</p>
           <div class="off-actions">
             <button class="btn primary" data-go="bots">Играть с ботами</button>
             <button class="btn ghost" data-go="coach">Урок с тренером</button>

@@ -1,5 +1,5 @@
 import './styles.css';
-import { net, OFFLINE } from './net.js';
+import { net, OFFLINE, SUPA } from './net.js';
 import { offlinePage } from './offline.js';
 import { store } from './storage.js';
 import { registerRoutes, go, state, refreshUser } from './ui.js';
@@ -22,7 +22,7 @@ registerRoutes({
   bots: renderBots,
   coach: renderCoach,
   game: renderGame,
-  tourneys: OFFLINE ? offlinePage('tourneys') : renderTourneys,
+  tourneys: OFFLINE || SUPA ? offlinePage('tourneys') : renderTourneys,
   friends: OFFLINE ? offlinePage('friends') : renderFriends,
   rating: OFFLINE ? offlinePage('rating') : renderRating,
   history: renderHistory,

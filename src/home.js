@@ -30,7 +30,7 @@ export function renderHome() {
       <section class="play-panel">
         <h2>${OFFLINE ? 'Быстрая игра' : 'Играть онлайн'}</h2>
         <div class="quick-tc">${[['10+0', '10 мин'], ['5+0', '5 мин'], ['3+2', '3 + 2']].map(([v, n]) => `<button class="tc-chip ${v === quick ? 'on' : ''}" data-q="${v}">${n}</button>`).join('')}</div>
-        ${rulesBox('chess')}
+        ${rulesBox('chess', false, 'home')}
         <button class="btn primary big" data-start>Начать игру</button>
         <div class="pp-menu">
           <button data-go="nardy"><span>🎲</span>Длинные нарды</button>
