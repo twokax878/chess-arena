@@ -14,6 +14,7 @@ export function opponentOf(game) {
   if (game.online) {
     return { id: 'online', name: game.online.name, title: `Онлайн · ${game.online.rating}`, elo: game.online.rating, avatarUrl: playerAvatarUrl(game.online.name), online: true };
   }
+  if (game.local) return { id: 'local', name: 'Игрок 2 (вдвоём)', title: 'Партия вдвоём на одном устройстве', elo: 0, avatarUrl: playerAvatarUrl('Игрок 2'), local: true };
   if (game.coachId) return getCoach(game.coachId);
   return getBot(game.botId);
 }
@@ -60,7 +61,7 @@ export async function renderReview(gameId) {
         <div class="review-head">
           <h2>Разбор партии</h2>
           <div class="head-right">
-            <span class="result-pill ${game.outcome}">${youWin ? 'Победа' : game.outcome === 'draw' ? 'Ничья' : 'Поражение'} · ${esc(game.reason)}</span>
+            <span class="result-pill ${game.outcome}">${game.outcome === 'local' ? `Вдвоём · ${game.result === '1-0' ? 'победа белых' : game.result === '0-1' ? 'победа чёрных' : 'ничья'}` : game.outcome === 'win' ? 'Победа' : game.outcome === 'draw' ? 'Ничья' : 'Поражение'} · ${esc(game.reason)}</span>
             <button class="icon-btn sm" data-act="rematch" title="Реванш с ${esc(bot.name)}" aria-label="Реванш">↻</button>
             <button class="icon-btn sm" data-act="copy" title="Скопировать PGN" aria-label="Скопировать PGN">⧉</button>
           </div>
@@ -161,7 +162,7 @@ export async function renderReview(gameId) {
       ply = Math.round(((e.clientX - r.left) / r.width) * hist.length);
       showPly();
     });
-    view.querySelector('[data-act="rematch"]').addEventListener('click', () => (bot.online ? go('online') : go('game', bot.coach ? { coachId: bot.id, color: you, tc: 'none' } : { botId: bot.id, color: you, tc: game.tc || 'none', rated: false })));
+    view.querySelector('[data-act="rematch"]').addEventListener('click', () => (bot.local ? go('localChess', { tc: game.tc || 'none' }) : bot.online ? go('online') : go('game', bot.coach ? { coachId: bot.id, color: you, tc: 'none' } : { botId: bot.id, color: you, tc: game.tc || 'none', rated: false })));
     view.querySelector('[data-act="copy"]').addEventListener('click', (e) => {
       const c = new Chess();
       c.setHeader('White', you === 'w' ? 'Игрок' : bot.name);

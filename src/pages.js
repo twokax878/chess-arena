@@ -17,7 +17,7 @@ export function renderHistory() {
       return `<div class="game-row ${g.outcome}">
         <img src="${b.avatarUrl}" alt="">
         <div class="gr-main"><b>${esc(b.name)}${b.online ? ' <i class="online-tag">онлайн</i>' : ''}</b><span>${d.toLocaleDateString('ru-RU')} ${d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} · ${g.color === 'w' ? 'белыми' : 'чёрными'} · ${Math.ceil(g.moves.length / 2)} ходов</span></div>
-        <span class="result-pill ${g.outcome}">${g.outcome === 'win' ? 'Победа' : g.outcome === 'draw' ? 'Ничья' : 'Поражение'}</span>
+        <span class="result-pill ${g.outcome}">${g.outcome === 'local' ? `Вдвоём · ${g.result === '1-0' ? 'победа белых' : g.result === '0-1' ? 'победа чёрных' : 'ничья'}` : g.outcome === 'win' ? 'Победа' : g.outcome === 'draw' ? 'Ничья' : 'Поражение'}</span>
         <span class="gr-acc">${acc != null ? `${acc.toFixed(1)}%` : '—'}</span>
         <button class="btn primary small" data-review="${g.id}">Разбор</button>
         <button class="icon-btn" data-del="${g.id}" aria-label="Удалить">✕</button>

@@ -4,7 +4,7 @@ import { store } from './storage.js';
 const listeners = new Map();
 let ws = null;
 let retry = 0;
-const CATS = ['bullet', 'blitz', 'rapid', 'puzzle'];
+const CATS = ['bullet', 'blitz', 'rapid', 'puzzle', 'nardy'];
 // Сборка для GitHub Pages: сервера нет, всё хранится в браузере
 export const OFFLINE = import.meta.env.VITE_OFFLINE === '1';
 

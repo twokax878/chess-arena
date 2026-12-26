@@ -12,6 +12,7 @@ import {
 
 let activeGame = null; // последняя известная активная онлайн-партия
 net.on('game', (m) => { activeGame = m.game.status === 'active' ? m.game : null; });
+net.on('nState', (m) => { activeGame = m.game.status === 'active' ? m.game : null; });
 net.on('over', () => { activeGame = null; });
 
 
@@ -78,15 +79,15 @@ export function renderOnline(arg = {}) {
   view.querySelector('[data-seek]').addEventListener('click', () => net.send('seek', { tc: st.tc, rated: st.rated }));
   view.querySelector('[data-room]').addEventListener('click', () => net.send('createRoom', { tc: st.tc }));
   view.querySelector('[data-go]').addEventListener('click', () => go('tourneys'));
-  view.querySelector('[data-resume]').addEventListener('click', () => go('onlineGame', activeGame));
+  view.querySelector('[data-resume]').addEventListener('click', () => (activeGame.kind === 'nardy' ? go('nardyGame', { mode: 'online', game: activeGame }) : go('onlineGame', activeGame)));
 
   const onReady = () => {
     net.send('leaderboard', { cat: 'blitz' });
     if (pendingJoin) { net.send('joinRoom', { code: pendingJoin }); pendingJoin = null; }
     if (arg.seek && mode === 'idle') { net.send('seek', { tc: st.tc, rated: st.rated }); arg.seek = null; }
   };
-  subs.push(net.on('seeking', () => { mode = 'seeking'; seekStart = Date.now(); drawArea(); }));
-  subs.push(net.on('room', (m) => { mode = 'room'; room = m; drawArea(); }));
+  subs.push(net.on('seeking', (m) => { if (m.kind === 'nardy') return; mode = 'seeking'; seekStart = Date.now(); drawArea(); }));
+  subs.push(net.on('room', (m) => { if (m.kind === 'nardy') return; mode = 'room'; room = m; drawArea(); }));
   subs.push(net.on('cancelled', () => { mode = 'idle'; drawArea(); }));
   subs.push(net.on('leaderboard', (m) => { onlineCount = m.online; view.querySelector('.oc').textContent = onlineCount; }));
   subs.push(net.on('me', () => { if (mode === 'idle') { drawArea(); onReady(); } }));

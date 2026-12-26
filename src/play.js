@@ -32,6 +32,7 @@ export function renderBots() {
       <div class="section-head">
         <h1>Игра с ботами</h1>
         <p>Десять соперников — от школьника до чемпиона. Победи каждого и собери все кубки. Рейтинговые партии меняют ваш рейтинг в выбранном режиме.</p>
+        <button class="btn ghost local-btn" data-local>👥 Играть вдвоём на одном устройстве</button>
       </div>
       <div class="bot-grid">
         ${BOTS.map((b) => `
@@ -49,6 +50,7 @@ export function renderBots() {
     <aside class="bot-detail"></aside>
   </main>`;
   const detail = view.querySelector('.bot-detail');
+  view.querySelector('[data-local]').addEventListener('click', () => go('localChess', { tc: st.tc }));
   function drawDetail() {
     const bot = getBot(st.bot);
     const won = !!trophies[bot.id];

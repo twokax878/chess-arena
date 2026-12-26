@@ -89,7 +89,7 @@ export function renderRating(arg = {}) {
   <main class="page">
     <div class="section-head"><h1>Мировой рейтинг</h1><p>Все игроки арены по очкам. У каждого режима — своя таблица.</p></div>
     <div class="net-slot"></div>
-    <div class="seg">${['bullet', 'blitz', 'rapid', 'puzzle'].map((c) => `<button data-cat="${c}" class="${c === cat ? 'on' : ''}">${CAT_ICON[c]} ${CAT_LABEL[c]}</button>`).join('')}</div>
+    <div class="seg five">${['bullet', 'blitz', 'rapid', 'nardy', 'puzzle'].map((c) => `<button data-cat="${c}" class="${c === cat ? 'on' : ''}">${CAT_ICON[c]} ${CAT_LABEL[c]}</button>`).join('')}</div>
     <div class="my-rank side-card"></div>
     <div class="lb-table"></div>
   </main>`;

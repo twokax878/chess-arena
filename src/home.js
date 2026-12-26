@@ -32,6 +32,8 @@ export function renderHome() {
         <div class="quick-tc">${[['10+0', '10 мин'], ['5+0', '5 мин'], ['3+2', '3 + 2']].map(([v, n]) => `<button class="tc-chip ${v === quick ? 'on' : ''}" data-q="${v}">${n}</button>`).join('')}</div>
         <button class="btn primary big" data-start>Начать игру</button>
         <div class="pp-menu">
+          <button data-go="nardy"><span>🎲</span>Длинные нарды</button>
+          <button data-go="localChess"><span>👥</span>Вдвоём на одном устройстве</button>
           ${OFFLINE ? `<button data-go="bots"><span>🤖</span>Все боты</button>
           <button data-go="coach"><span>🎓</span>Играть с тренером</button>
           <button data-go="practice"><span>🧩</span>Практика</button>
@@ -66,13 +68,13 @@ export function renderHome() {
     <div class="home-lower">
       <section>
         <h2 class="sub-h">Мои рейтинги</h2>
-        <div class="rating-row four">${['bullet', 'blitz', 'rapid', 'puzzle'].map((c) => `<button class="rating-tile ${c}" data-rating="${c}"><span>${CAT_ICON[c]} ${CAT_LABEL[c]}</span><b>${net.rating(c)}</b><em>место в мире →</em></button>`).join('')}</div>
+        <div class="rating-row five">${['bullet', 'blitz', 'rapid', 'nardy', 'puzzle'].map((c) => `<button class="rating-tile ${c}" data-rating="${c}"><span>${CAT_ICON[c]} ${CAT_LABEL[c]}</span><b>${net.rating(c)}</b><em>место в мире →</em></button>`).join('')}</div>
       </section>
       <section>
         <h2 class="sub-h">Последние партии</h2>
         ${recent.length ? `<div class="recent">${recent.map((g) => {
           const o = opponentOf(g);
-          return `<button class="recent-row ${g.outcome}" data-review="${g.id}"><img src="${o.avatarUrl}" alt=""><span><b>${esc(o.name)}</b><em>${g.outcome === 'win' ? 'Победа' : g.outcome === 'draw' ? 'Ничья' : 'Поражение'} · ${Math.ceil(g.moves.length / 2)} ходов</em></span><i>Разбор →</i></button>`;
+          return `<button class="recent-row ${g.outcome}" data-review="${g.id}"><img src="${o.avatarUrl}" alt=""><span><b>${esc(o.name)}</b><em>${g.outcome === 'local' ? `Вдвоём · ${g.result === '1-0' ? 'победа белых' : g.result === '0-1' ? 'победа чёрных' : 'ничья'}` : g.outcome === 'win' ? 'Победа' : g.outcome === 'draw' ? 'Ничья' : 'Поражение'} · ${Math.ceil(g.moves.length / 2)} ходов</em></span><i>Разбор →</i></button>`;
         }).join('')}</div>` : '<p class="muted">Сыграйте первую партию — здесь появится история и бесплатный разбор.</p>'}
       </section>
     </div>

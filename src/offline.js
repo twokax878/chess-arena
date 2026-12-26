@@ -24,7 +24,7 @@ export function offlinePage(name) {
         </div>
       </div>
       <h2 class="sub-h">Мои рейтинги</h2>
-      <div class="rating-row four">${['bullet', 'blitz', 'rapid', 'puzzle'].map((c) => `<div class="rating-tile ${c}"><span>${CAT_ICON[c]} ${CAT_LABEL[c]}</span><b>${net.rating(c)}</b><em>${c === 'puzzle' ? 'по задачам' : 'по партиям с ботами'}</em></div>`).join('')}</div>
+      <div class="rating-row five">${['bullet', 'blitz', 'rapid', 'nardy', 'puzzle'].map((c) => `<div class="rating-tile ${c}"><span>${CAT_ICON[c]} ${CAT_LABEL[c]}</span><b>${net.rating(c)}</b><em>${c === 'puzzle' ? 'по задачам' : 'по партиям с ботами'}</em></div>`).join('')}</div>
     </main>`;
     view.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
   };

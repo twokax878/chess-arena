@@ -9,12 +9,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import * as NR from '../src/nardy-rules.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(DIR, 'data.json');
 const START = 300;
 const RECONNECT_MS = 60_000;
-const CATS = ['bullet', 'blitz', 'rapid'];
+const CATS = ['bullet', 'blitz', 'rapid', 'nardy'];
+const ALL_CATS = [...CATS, 'puzzle'];
+const NARDY_TURN_MS = 120_000;
 const TCS = {
   '1+0': [60, 0], '1+1': [60, 1], '2+1': [120, 1],
   '3+0': [180, 0], '3+2': [180, 2], '5+0': [300, 0],
@@ -33,8 +36,11 @@ try { db = JSON.parse(fs.readFileSync(DATA, 'utf8')); } catch { /* новый ф
 const emptyStats = () => ({ g: 0, w: 0, l: 0, d: 0 });
 for (const p of Object.values(db.players)) migrate(p);
 function migrate(p) {
-  p.ratings ||= { bullet: p.rating ?? START, blitz: p.rating ?? START, rapid: p.rating ?? START, puzzle: START };
-  p.stats ||= { bullet: emptyStats(), blitz: emptyStats(), rapid: emptyStats(), puzzle: emptyStats() };
+  p.ratings ||= {}; p.stats ||= {};
+  for (const c of ALL_CATS) {
+    if (typeof p.ratings[c] !== 'number') p.ratings[c] = c === 'puzzle' || c === 'nardy' ? START : (p.rating ?? START);
+    p.stats[c] ||= emptyStats();
+  }
   p.friends ||= []; p.requests ||= []; p.botGames ||= [];
   delete p.rating; delete p.games; delete p.wins; delete p.losses; delete p.draws;
 }
@@ -81,6 +87,13 @@ function clockNow(g) {
   return c;
 }
 function gameState(g) {
+  if (g.kind === 'nardy') {
+    return {
+      id: g.id, kind: 'nardy', tc: 'none', cat: 'nardy', rated: g.rated, moves: g.moves, status: g.status, result: g.result, reason: g.reason,
+      white: brief(db.players[g.white]), black: brief(db.players[g.black]), nst: g.nst, roll: g.roll, turn: g.nst.turn,
+      deadline: g.deadline, lastTurn: g.lastTurn || null, delta: g.delta, after: g.after, mars: g.mars || false,
+    };
+  }
   return {
     id: g.id, tc: g.tc, cat: g.cat, rated: g.rated, tourneyId: g.tourneyId || null, moves: g.moves,
     status: g.status, result: g.result, reason: g.reason,
@@ -94,6 +107,18 @@ function startGame(a, b, tc, opts = {}) {
   const [white, black] = Math.random() < 0.5 ? [a, b] : [b, a];
   const [base, inc] = TCS[tc] || TCS['5+0'];
   cancelSeeks(a); cancelSeeks(b);
+  if (opts.kind === 'nardy') {
+    const g = {
+      id: crypto.randomUUID(), kind: 'nardy', white, black, tc: 'none', cat: 'nardy', rated: opts.rated !== false,
+      nst: NR.initialState(), roll: null, moves: [], status: 'active', turn: 'w',
+    };
+    games.set(g.id, g);
+    activeGame.set(white, g.id); activeGame.set(black, g.id);
+    armNardyTimer(g);
+    broadcast(g, { type: 'game', game: gameState(g) });
+    pushFriendsOf(white); pushFriendsOf(black);
+    return g;
+  }
   const g = {
     id: crypto.randomUUID(), white, black, tc, cat: catOf(tc), rated: opts.rated !== false, tourneyId: opts.tourneyId,
     inc: inc * 1000, chess: new Chess(), moves: [], clock: { w: base * 1000, b: base * 1000 },
@@ -106,7 +131,25 @@ function startGame(a, b, tc, opts = {}) {
   return g;
 }
 
+// Нарды: на ход даётся NARDY_TURN_MS, иначе поражение
+function armNardyTimer(g) {
+  clearTimeout(g.flagTimer);
+  if (g.status !== 'active') return;
+  g.deadline = Date.now() + NARDY_TURN_MS;
+  g.flagTimer = setTimeout(() => {
+    if (g.status === 'active') endGame(g, g.nst.turn === 'w' ? '0-1' : '1-0', 'Время на ход вышло');
+  }, NARDY_TURN_MS + 200);
+}
+function nardyPass(g, c) {
+  g.nst = NR.endTurn(g.nst, c);
+  g.moves.push('pass');
+  g.lastTurn = { color: c, roll: g.roll, steps: [] };
+  g.roll = null;
+  armNardyTimer(g);
+}
+
 function armFlag(g) {
+  if (g.kind === 'nardy') return armNardyTimer(g);
   clearTimeout(g.flagTimer);
   if (g.status !== 'active' || g.moves.length < 2) return;
   g.flagTimer = setTimeout(() => {
@@ -121,7 +164,7 @@ function armFlag(g) {
 function endGame(g, result, reason) {
   if (g.status !== 'active') return;
   g.status = 'over'; g.result = result; g.reason = reason;
-  g.clock = clockNow(g);
+  if (g.kind !== 'nardy') g.clock = clockNow(g);
   clearTimeout(g.flagTimer);
   const pw = db.players[g.white]; const pb = db.players[g.black];
   const sw = result === '1-0' ? 1 : result === '0-1' ? 0 : 0.5;
@@ -141,6 +184,7 @@ function endGame(g, result, reason) {
 }
 
 const colorOf = (g, pid) => (g.white === pid ? 'w' : g.black === pid ? 'b' : null);
+const kindOf = (m) => (m.kind === 'nardy' ? 'nardy' : 'chess');
 function cancelSeeks(pid) {
   for (const [k, p] of seeks) if (p === pid) seeks.delete(k);
   for (const [code, r] of rooms) if (r.host === pid) rooms.delete(code);
@@ -257,34 +301,36 @@ const handlers = {
   },
   seek(pid, m) {
     if (activeGame.has(pid)) return;
-    const tc = TCS[m.tc] ? m.tc : '5+0';
+    const kind = kindOf(m);
+    const tc = kind === 'nardy' ? 'none' : TCS[m.tc] ? m.tc : '5+0';
     const rated = m.rated !== false;
     cancelSeeks(pid);
-    const key = `${tc}|${rated}`;
+    const key = `${kind}|${tc}|${rated}`;
     const waiting = seeks.get(key);
-    if (waiting && waiting !== pid && online(waiting) && !activeGame.has(waiting)) startGame(waiting, pid, tc, { rated });
-    else { seeks.set(key, pid); send(pid, { type: 'seeking', tc, rated }); }
+    if (waiting && waiting !== pid && online(waiting) && !activeGame.has(waiting)) startGame(waiting, pid, tc, { rated, kind });
+    else { seeks.set(key, pid); send(pid, { type: 'seeking', tc, rated, kind }); }
   },
   cancel(pid) { cancelSeeks(pid); send(pid, { type: 'cancelled' }); },
   createRoom(pid, m) {
     cancelSeeks(pid);
     let code;
     do { code = crypto.randomBytes(3).toString('hex').toUpperCase(); } while (rooms.has(code));
-    rooms.set(code, { host: pid, tc: TCS[m.tc] ? m.tc : '10+0' });
-    send(pid, { type: 'room', code, tc: rooms.get(code).tc });
+    const kind = kindOf(m);
+    rooms.set(code, { host: pid, kind, tc: kind === 'nardy' ? 'none' : TCS[m.tc] ? m.tc : '10+0' });
+    send(pid, { type: 'room', code, tc: rooms.get(code).tc, kind });
   },
   joinRoom(pid, m) {
     const code = String(m.code || '').toUpperCase();
     const r = rooms.get(code);
     if (!r) return send(pid, { type: 'error', msg: 'Комната не найдена или уже занята' });
-    if (r.host === pid) return send(pid, { type: 'room', code, tc: r.tc });
+    if (r.host === pid) return send(pid, { type: 'room', code, tc: r.tc, kind: r.kind });
     if (activeGame.has(pid) || activeGame.has(r.host)) return send(pid, { type: 'error', msg: 'Игрок уже в партии' });
     rooms.delete(code);
-    startGame(r.host, pid, r.tc);
+    startGame(r.host, pid, r.tc, { kind: r.kind });
   },
   move(pid, m) {
     const g = games.get(m.gameId);
-    if (!g || g.status !== 'active') return;
+    if (!g || g.status !== 'active' || g.kind === 'nardy') return;
     const color = colorOf(g, pid);
     if (color !== g.turn) return;
     let mv;
@@ -310,6 +356,44 @@ const handlers = {
     else if (c.isDrawByFiftyMoves()) endGame(g, '1/2-1/2', 'Правило 50 ходов');
     else armFlag(g);
   },
+  // ── Нарды ──
+  nRoll(pid, m) {
+    const g = games.get(m.gameId);
+    if (!g || g.kind !== 'nardy' || g.status !== 'active') return;
+    const c = colorOf(g, pid);
+    if (c !== g.nst.turn || g.roll) return send(pid, { type: 'game', game: gameState(g) });
+    g.roll = [crypto.randomInt(1, 7), crypto.randomInt(1, 7)];
+    const { max } = NR.enumerate(g.nst, c, g.roll);
+    if (max === 0) {
+      const roll = g.roll;
+      nardyPass(g, c);
+      broadcast(g, { type: 'nState', game: gameState(g), event: { kind: 'pass', color: c, roll } });
+    } else {
+      broadcast(g, { type: 'nState', game: gameState(g), event: { kind: 'roll', color: c, roll: g.roll } });
+    }
+  },
+  nTurn(pid, m) {
+    const g = games.get(m.gameId);
+    if (!g || g.kind !== 'nardy' || g.status !== 'active') return;
+    const c = colorOf(g, pid);
+    if (c !== g.nst.turn || !g.roll || !Array.isArray(m.steps) || m.steps.length > 4) return send(pid, { type: 'game', game: gameState(g) });
+    const steps = m.steps.map((x) => ({ from: +x.from, to: x.to === 'off' ? 'off' : +x.to, die: +x.die }));
+    const after = NR.validateTurn(g.nst, c, g.roll, steps);
+    if (!after) return send(pid, { type: 'game', game: gameState(g) });
+    const roll = g.roll;
+    g.nst = NR.endTurn(after, c);
+    g.moves.push(steps.map((x) => `${x.from}>${x.to}`).join(' '));
+    g.lastTurn = { color: c, roll, steps };
+    g.roll = null;
+    const w = NR.winner(g.nst);
+    if (w) {
+      g.mars = NR.isMars(g.nst, w);
+      broadcast(g, { type: 'nState', game: gameState(g), event: { kind: 'turn', color: c, roll, steps } });
+      return endGame(g, w === 'w' ? '1-0' : '0-1', g.mars ? 'Марс — все шашки сняты' : 'Все шашки сняты');
+    }
+    armNardyTimer(g);
+    broadcast(g, { type: 'nState', game: gameState(g), event: { kind: 'turn', color: c, roll, steps } });
+  },
   resign(pid, m) {
     const g = games.get(m.gameId);
     const color = g && colorOf(g, pid);
@@ -318,7 +402,7 @@ const handlers = {
   draw(pid, m) {
     const g = games.get(m.gameId);
     const color = g && colorOf(g, pid);
-    if (!color || g.status !== 'active') return;
+    if (!color || g.status !== 'active' || g.kind === 'nardy') return;
     if (g.drawOffer && g.drawOffer !== color) return endGame(g, '1/2-1/2', 'Ничья по соглашению');
     g.drawOffer = color;
     broadcast(g, { type: 'drawOffer', gameId: g.id, from: color });
@@ -331,7 +415,8 @@ const handlers = {
     const p = db.players[pid];
     if (!p || typeof m.key !== 'string' || p.botGames.includes(m.key)) return;
     p.botGames = [...p.botGames.slice(-300), m.key];
-    const cat = CATS.includes(m.cat) ? m.cat : 'rapid';
+    if (!CATS.includes(m.cat)) return;
+    const cat = m.cat;
     const elo = Math.max(100, Math.min(3200, +m.elo || 300));
     const delta = applyResult(p, cat, elo, [0, 0.5, 1].includes(m.score) ? m.score : 0);
     save();
@@ -348,7 +433,7 @@ const handlers = {
     send(pid, { type: 'me', player: pub(p) });
   },
   leaderboard(pid, m) {
-    const cat = [...CATS, 'puzzle'].includes(m.cat) ? m.cat : 'blitz';
+    const cat = ALL_CATS.includes(m.cat) ? m.cat : 'blitz';
     const all = Object.values(db.players).sort((a, b) => b.ratings[cat] - a.ratings[cat]);
     const rank = all.findIndex((p) => p.id === pid) + 1;
     send(pid, {
@@ -400,11 +485,12 @@ const handlers = {
     if (!online(m.to)) return send(pid, { type: 'error', msg: 'Друг сейчас не в сети' });
     if (activeGame.has(m.to)) return send(pid, { type: 'error', msg: 'Друг сейчас играет' });
     const id = crypto.randomBytes(4).toString('hex');
-    const tc = TCS[m.tc] ? m.tc : '10+0';
-    challenges.set(id, { from: pid, to: m.to, tc });
+    const kind = kindOf(m);
+    const tc = kind === 'nardy' ? 'none' : TCS[m.tc] ? m.tc : '10+0';
+    challenges.set(id, { from: pid, to: m.to, tc, kind });
     setTimeout(() => challenges.delete(id), 120_000);
-    send(m.to, { type: 'challenge', id, from: brief(me), tc, cat: catOf(tc) });
-    send(pid, { type: 'notice', kind: 'info', msg: `Вызов отправлен: ${db.players[m.to].name} · ${tc}` });
+    send(m.to, { type: 'challenge', id, from: brief(me), tc, kind, cat: kind === 'nardy' ? 'nardy' : catOf(tc) });
+    send(pid, { type: 'notice', kind: 'info', msg: `Вызов отправлен: ${db.players[m.to].name} · ${kind === 'nardy' ? 'нарды' : tc}` });
   },
   challengeAnswer(pid, m) {
     const c = challenges.get(m.id);
@@ -412,7 +498,7 @@ const handlers = {
     challenges.delete(m.id);
     if (!m.accept) return send(c.from, { type: 'notice', kind: 'info', msg: `${db.players[pid].name} отклонил(а) вызов` });
     if (!online(c.from) || activeGame.has(c.from) || activeGame.has(pid)) return send(pid, { type: 'error', msg: 'Сейчас начать партию нельзя' });
-    startGame(c.from, pid, c.tc);
+    startGame(c.from, pid, c.tc, { kind: c.kind });
   },
   // турниры
   tourneyList(pid) {

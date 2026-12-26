@@ -11,6 +11,8 @@ import { renderOnline, renderOnlineGame } from './online.js';
 import { renderFriends, renderRating, renderTourneys, initNotifications } from './social.js';
 import { renderReview } from './review-ui.js';
 import { renderHistory, renderTrophies } from './pages.js';
+import { renderNardyLobby, renderNardyGame } from './nardy.js';
+import { renderLocalChess } from './local-chess.js';
 
 registerRoutes({
   home: renderHome,
@@ -26,6 +28,9 @@ registerRoutes({
   history: renderHistory,
   trophies: renderTrophies,
   review: renderReview,
+  nardy: renderNardyLobby,
+  nardyGame: renderNardyGame,
+  localChess: renderLocalChess,
 });
 
 initNotifications();
@@ -33,7 +38,11 @@ net.connect();
 net.on('status', refreshUser);
 net.on('me', refreshUser);
 // Онлайн-партия началась (подбор, вызов друга, турнир) — сразу открываем доску
-net.on('game', (m) => { if (m.game.status === 'active' && state.view !== 'onlineGame') go('onlineGame', m.game); });
+net.on('game', (m) => {
+  if (m.game.status !== 'active') return;
+  if (m.game.kind === 'nardy') { if (state.view !== 'nardyGame') go('nardyGame', { mode: 'online', game: m.game }); return; }
+  if (state.view !== 'onlineGame') go('onlineGame', m.game);
+});
 
 const roomParam = new URLSearchParams(location.search).get('room');
 if (roomParam) { history.replaceState(null, '', location.pathname); store.set('pendingRoom', roomParam); go('online', { join: roomParam }); } else go('home');

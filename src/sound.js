@@ -32,5 +32,6 @@ export const sfx = {
   capture: () => { tone({ freq: 1400, dur: 0.09, noise: true, gain: 1 }); tone({ freq: 220, dur: 0.08, type: 'triangle', gain: 0.18 }); },
   check: () => { tone({ freq: 880, dur: 0.12, type: 'triangle', gain: 0.18 }); tone({ freq: 660, dur: 0.14, type: 'triangle', gain: 0.15, delay: 0.09 }); },
   end: () => [523, 659, 784].forEach((f, i) => tone({ freq: f, dur: 0.25, type: 'triangle', gain: 0.14, delay: i * 0.12 })),
+  dice: () => [0, 0.07, 0.15, 0.26].forEach((d) => tone({ freq: 1800 + Math.random() * 900, dur: 0.05, noise: true, gain: 0.7, delay: d })),
   lose: () => [392, 330, 262].forEach((f, i) => tone({ freq: f, dur: 0.3, type: 'triangle', gain: 0.13, delay: i * 0.14 })),
 };

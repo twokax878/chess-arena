@@ -22,8 +22,8 @@ export const TC_GROUPS = [
   { cat: 'rapid', label: 'Рапид', icon: '⏱', items: [['10+0', '10 мин'], ['10+5', '10 + 5'], ['15+10', '15 + 10']] },
 ];
 export const TCS = { '1+0': [60, 0], '1+1': [60, 1], '2+1': [120, 1], '3+0': [180, 0], '3+2': [180, 2], '5+0': [300, 0], '10+0': [600, 0], '10+5': [600, 5], '15+10': [900, 10] };
-export const CAT_LABEL = { bullet: 'Пуля', blitz: 'Блиц', rapid: 'Рапид', puzzle: 'Практика' };
-export const CAT_ICON = { bullet: '🚀', blitz: '⚡', rapid: '⏱', puzzle: '🧩' };
+export const CAT_LABEL = { bullet: 'Пуля', blitz: 'Блиц', rapid: 'Рапид', puzzle: 'Практика', nardy: 'Нарды' };
+export const CAT_ICON = { bullet: '🚀', blitz: '⚡', rapid: '⏱', puzzle: '🧩', nardy: '🎲' };
 export function catOf(tc) {
   const t = TCS[tc];
   if (!t) return 'rapid';
@@ -115,6 +115,7 @@ const ICONS = {
   home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
   practice: '<path d="M12 3a6 6 0 0 1 4 10.5V16H8v-2.5A6 6 0 0 1 12 3zM9 18h6v2H9z"/>',
   online: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 12h17M12 3.5c3 3.2 3 13.8 0 17M12 3.5c-3 3.2-3 13.8 0 17" fill="none" stroke="currentColor" stroke-width="2"/>',
+  nardy: '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.7" fill="#111"/><circle cx="16" cy="16" r="1.7" fill="#111"/><circle cx="12" cy="12" r="1.7" fill="#111"/><circle cx="16" cy="8" r="1.7" fill="#111"/><circle cx="8" cy="16" r="1.7" fill="#111"/>',
   bots: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 3v5M9 13h.01M15 13h.01" stroke="#111" stroke-width="2.4" stroke-linecap="round"/>',
   coach: '<path d="M12 4l9 4-9 4-9-4zM6 10v5c2 2 4 3 6 3s4-1 6-3v-5l-6 3z"/>',
   tourneys: '<path d="M7 4h10v3h3c0 4-2 6-5 6.5-.6 1.4-1.6 2.4-2.5 2.8V19h3v2H8.5v-2h3v-2.7c-.9-.4-1.9-1.4-2.5-2.8C6 13 4 11 4 7h3z"/>',
@@ -124,7 +125,7 @@ const ICONS = {
   trophies: '<path d="M12 2l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 15.4 6.7 18.4l1.2-6L3.4 8.3l6-.7z"/>',
 };
 export const NAV = [
-  ['home', 'Главная'], ['practice', 'Практика'], ['online', 'Онлайн'], ['bots', 'Боты'], ['coach', 'Тренер'],
+  ['home', 'Главная'], ['practice', 'Практика'], ['online', 'Онлайн'], ['bots', 'Боты'], ['nardy', 'Нарды'], ['coach', 'Тренер'],
   ['tourneys', 'Турниры'], ['friends', 'Друзья'], ['rating', 'Рейтинг'], ['history', 'Мои партии'], ['trophies', 'Кубки'],
 ];
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICONS[k]}</svg>`;
@@ -146,7 +147,7 @@ export function go(name, arg) {
   if (!net.hasName() && name !== 'gate') name = 'gate';
   if (name === 'gate') { renderGate(); return; }
   if (!view) buildShell();
-  const navKey = { game: arg?.coachId ? 'coach' : 'bots', onlineGame: 'online', review: 'history', puzzle: 'practice' }[name] || name;
+  const navKey = { game: arg?.coachId ? 'coach' : 'bots', onlineGame: 'online', review: 'history', puzzle: 'practice', nardyGame: 'nardy', localChess: 'bots' }[name] || name;
   setActive(navKey);
   window.scrollTo(0, 0);
   view.scrollTop = 0;
@@ -161,7 +162,7 @@ function setActive(key) {
   app.querySelectorAll('[data-nav]').forEach((b) => b.classList.toggle('on', b.dataset.nav === key));
 }
 
-const BOTTOM = ['home', 'practice', 'online', 'bots', 'rating'];
+const BOTTOM = ['home', 'online', 'bots', 'nardy', 'rating'];
 function buildShell() {
   app.innerHTML = `<div class="shell">
     <aside class="sidebar">
