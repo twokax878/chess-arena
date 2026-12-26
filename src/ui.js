@@ -1,7 +1,7 @@
 // Общая оболочка и компоненты интерфейса.
 import { pieceUrl, PIECE_VALUES } from './pieces.js';
 import { playerAvatarUrl } from './avatars.js';
-import { net } from './net.js';
+import { net, OFFLINE } from './net.js';
 import { store } from './storage.js';
 import { soundOn, setSound } from './sound.js';
 import { Engine } from './engine.js';
@@ -213,16 +213,16 @@ function renderGate() {
   app.innerHTML = `<main class="gate">
     <div class="gate-card">
       <div class="gate-logo">${logoMark(64)}<h1>Ладья<b>Арена</b></h1></div>
-      <p class="gate-sub">Шахматы с ботами, тренером, онлайн-соперниками и турнирами. Каждую партию можно разобрать бесплатно.</p>
+      <p class="gate-sub">${OFFLINE ? 'Шахматы с 10 ботами, тренером и практикой.' : 'Шахматы с ботами, тренером, онлайн-соперниками и турнирами.'} Каждую партию можно разобрать бесплатно.</p>
       <form class="gate-form">
         <label for="gate-nick">Придумайте ник</label>
         <input id="gate-nick" maxlength="20" required autocomplete="nickname" placeholder="Например, Конь_Огонь" value="${esc(store.get('pendingName', ''))}">
         <p class="gate-err" role="alert"></p>
         <button class="btn primary big">Войти на арену</button>
-        <p class="gate-note">Пока для теста — только ник, без пароля. Аккаунт запоминается в этом браузере. Старт рейтинга — ★ 300 в каждом режиме.</p>
+        <p class="gate-note">${OFFLINE ? 'Демо-версия: боты, тренер, практика и разбор партий. Прогресс хранится в этом браузере.' : 'Пока для теста — только ник, без пароля. Аккаунт запоминается в этом браузере.'} Старт рейтинга — ★ 300 в каждом режиме.</p>
       </form>
       <ul class="gate-feats">
-        <li><b>🧩</b>Практика</li><li><b>🌐</b>Онлайн</li><li><b>🤖</b>10 ботов</li><li><b>🎓</b>Тренер</li><li><b>🏆</b>Турниры</li>
+        <li><b>🧩</b>Практика</li>${OFFLINE ? '' : '<li><b>🌐</b>Онлайн</li>'}<li><b>🤖</b>10 ботов</li><li><b>🎓</b>Тренер</li>${OFFLINE ? '<li><b>📊</b>Разбор партий</li>' : '<li><b>🏆</b>Турниры</li>'}
       </ul>
     </div>
   </main>`;

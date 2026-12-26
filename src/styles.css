@@ -816,3 +816,10 @@ button.rating-tile:hover { border-color: #444b57; }
   .more-sheet button.on { color: var(--accent); }
 }
 .page { padding: 26px clamp(14px, 3vw, 34px) 48px; max-width: 980px; margin: 0 auto; }
+
+.offline-card { flex-direction: row !important; gap: 18px !important; align-items: flex-start; }
+.off-ico { font-size: 34px; width: 60px; height: 60px; flex-shrink: 0; border-radius: 16px; background: var(--panel-2); display: grid; place-items: center; }
+.offline-card h2 { font-size: 19px; margin-bottom: 6px; }
+.offline-card p { margin: 0 0 14px; }
+.off-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 640px) { .offline-card { flex-direction: column !important; } }

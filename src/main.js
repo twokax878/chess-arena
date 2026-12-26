@@ -1,5 +1,6 @@
 import './styles.css';
-import { net } from './net.js';
+import { net, OFFLINE } from './net.js';
+import { offlinePage } from './offline.js';
 import { store } from './storage.js';
 import { registerRoutes, go, state, refreshUser } from './ui.js';
 import { renderHome } from './home.js';
@@ -14,14 +15,14 @@ import { renderHistory, renderTrophies } from './pages.js';
 registerRoutes({
   home: renderHome,
   practice: renderPractice,
-  online: renderOnline,
-  onlineGame: renderOnlineGame,
+  online: OFFLINE ? offlinePage('online') : renderOnline,
+  onlineGame: OFFLINE ? offlinePage('onlineGame') : renderOnlineGame,
   bots: renderBots,
   coach: renderCoach,
   game: renderGame,
-  tourneys: renderTourneys,
-  friends: renderFriends,
-  rating: renderRating,
+  tourneys: OFFLINE ? offlinePage('tourneys') : renderTourneys,
+  friends: OFFLINE ? offlinePage('friends') : renderFriends,
+  rating: OFFLINE ? offlinePage('rating') : renderRating,
   history: renderHistory,
   trophies: renderTrophies,
   review: renderReview,

@@ -2,7 +2,7 @@
 import { BOTS, COACHES } from './bots.js';
 import { playerAvatarUrl } from './avatars.js';
 import { store } from './storage.js';
-import { net } from './net.js';
+import { net, OFFLINE } from './net.js';
 import { view, go, esc, miniBoard, streak, CAT_LABEL, CAT_ICON } from './ui.js';
 import { attemptsState, nextPuzzle, ATTEMPTS } from './practice.js';
 import { opponentOf } from './review-ui.js';
@@ -28,14 +28,17 @@ export function renderHome() {
     </div>
     <div class="home-grid">
       <section class="play-panel">
-        <h2>Играть онлайн</h2>
+        <h2>${OFFLINE ? 'Быстрая игра' : 'Играть онлайн'}</h2>
         <div class="quick-tc">${[['10+0', '10 мин'], ['5+0', '5 мин'], ['3+2', '3 + 2']].map(([v, n]) => `<button class="tc-chip ${v === quick ? 'on' : ''}" data-q="${v}">${n}</button>`).join('')}</div>
         <button class="btn primary big" data-start>Начать игру</button>
         <div class="pp-menu">
-          <button data-go="online"><span>🌐</span>Онлайн</button>
+          ${OFFLINE ? `<button data-go="bots"><span>🤖</span>Все боты</button>
+          <button data-go="coach"><span>🎓</span>Играть с тренером</button>
+          <button data-go="practice"><span>🧩</span>Практика</button>
+          <button data-go="history"><span>📊</span>Мои партии</button>` : `<button data-go="online"><span>🌐</span>Онлайн</button>
           <button data-go="tourneys"><span>🏆</span>Турниры</button>
           <button data-go="coach"><span>🎓</span>Играть с тренером</button>
-          <button data-go="friends"><span>🤝</span>Играть с другом</button>
+          <button data-go="friends"><span>🤝</span>Играть с другом</button>`}
         </div>
       </section>
       <section class="feat-card">
@@ -78,7 +81,10 @@ export function renderHome() {
     quick = b.dataset.q; store.set('quickTc', quick);
     view.querySelectorAll('[data-q]').forEach((x) => x.classList.toggle('on', x === b));
   }));
-  view.querySelector('[data-start]').addEventListener('click', () => { store.set('onlineTc', quick); go('online', { seek: quick }); });
+  view.querySelector('[data-start]').addEventListener('click', () => {
+    if (OFFLINE) { const c = store.get('lastColor', 'w'); go('game', { botId: nextBot.id, color: c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : c, tc: quick, rated: true }); return; }
+    store.set('onlineTc', quick); go('online', { seek: quick });
+  });
   view.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
   view.querySelectorAll('[data-rating]').forEach((b) => b.addEventListener('click', () => go('rating', { cat: b.dataset.rating })));
   view.querySelectorAll('[data-review]').forEach((b) => b.addEventListener('click', () => go('review', b.dataset.review)));

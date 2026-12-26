@@ -5,6 +5,8 @@ const listeners = new Map();
 let ws = null;
 let retry = 0;
 const CATS = ['bullet', 'blitz', 'rapid', 'puzzle'];
+// Сборка для GitHub Pages: сервера нет, всё хранится в браузере
+export const OFFLINE = import.meta.env.VITE_OFFLINE === '1';
 
 function emit(type, m) { for (const fn of [...(listeners.get(type) || [])]) fn(m); }
 
@@ -31,11 +33,17 @@ export const net = {
 
   // Регистрация/смена ника: ник сохраняется только после ответа сервера
   register(name) {
+    if (OFFLINE) {
+      store.set('nickname', name); store.set('pendingName', '');
+      setTimeout(() => emit('me', { type: 'me', player: { name, ratings: net.ratings() } }), 0);
+      return;
+    }
     store.set('pendingName', name);
     if (net.connected) hello(); else net.connect();
   },
 
   connect() {
+    if (OFFLINE) return;
     if (!net.hasName() && !store.get('pendingName', '')) return;
     if (ws && ws.readyState <= 1) return;
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';

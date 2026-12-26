@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "chess", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5178 }
+    { "name": "chess", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5178 },
+    { "name": "pages-test", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "5190", "--directory", "dist"], "port": 5190 }
   ]
 }
