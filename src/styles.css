@@ -907,3 +907,18 @@ button.tray { cursor: default; }
   .rating-row.five { grid-template-columns: 1fr 1fr; }
   .seg.five { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* Короткие правила перед стартом */
+.rules-box { background: rgba(255,255,255,.035); border: 1px solid var(--line, rgba(255,255,255,.08)); border-radius: 12px; padding: 10px 14px; }
+.rules-box summary { cursor: pointer; font-weight: 700; font-size: 14px; color: #e8ebf0; list-style: none; display: flex; align-items: center; gap: 6px; }
+.rules-box summary::-webkit-details-marker { display: none; }
+.rules-box summary::after { content: '▾'; margin-left: auto; color: var(--muted); transition: transform .2s; }
+.rules-box:not([open]) summary::after { transform: rotate(-90deg); }
+.rules-box ul { list-style: none; margin: 10px 0 2px; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.rules-box li { display: flex; gap: 9px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.rules-box li b { color: #dfe3ea; font-weight: 600; }
+.rules-box .ri { flex: 0 0 20px; text-align: center; }
+.nardy-lobby > .rules-box { margin-bottom: 16px; }
+.nardy-lobby > .rules-box ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 22px; }
+@media (max-width: 720px) { .nardy-lobby > .rules-box ul { grid-template-columns: 1fr; } }
+.play-panel .rules-box { margin: 4px 0 2px; text-align: left; }

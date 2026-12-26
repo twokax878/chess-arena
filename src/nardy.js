@@ -5,7 +5,7 @@ import { avatarSvg, svgUrl, playerAvatarUrl } from './avatars.js';
 import { net, OFFLINE } from './net.js';
 import { store } from './storage.js';
 import { sfx } from './sound.js';
-import { view, go, esc, sleep, setCleanup, markPlayedToday, toast } from './ui.js';
+import { view, go, esc, sleep, setCleanup, markPlayedToday, toast, rulesBox } from './ui.js';
 
 const BOT_AVATARS = {
   'n-novice': { bg: '#5b7fb0', skin: '#e9be98', hair: '#2a1d14', hairStyle: 'short', shirt: '#d9822b', mouth: 'grin' },
@@ -68,6 +68,12 @@ function boardHtml(s, opts) {
   </div>`;
 }
 
+// Последняя активная онлайн-партия в нарды (для кнопки «Вернуться»)
+let activeNardy = null;
+net.on('game', (m) => { if (m.game.kind === 'nardy') activeNardy = m.game.status === 'active' ? m.game : null; });
+net.on('nState', (m) => { activeNardy = m.game.status === 'active' ? m.game : null; });
+net.on('over', (m) => { if (m.game.kind === 'nardy') activeNardy = null; });
+
 // ───────────── Лобби ─────────────
 export function renderNardyLobby() {
   const subs = [];
@@ -76,6 +82,7 @@ export function renderNardyLobby() {
   view.innerHTML = `
   <main class="page nardy-lobby">
     <div class="section-head"><h1>Длинные нарды</h1><p>Бросайте кости и ведите все 15 шашек по кругу в свой дом. Бить шашки нельзя — побеждает тот, кто первым снимет все. Свой рейтинг: ★ ${net.rating('nardy')}.</p></div>
+    ${rulesBox('nardy')}
     <div class="n-modes">
       <section class="side-card n-mode">
         <h2>🤖 Против бота</h2>
@@ -93,6 +100,7 @@ export function renderNardyLobby() {
         <h2>🌐 Онлайн</h2>
         ${OFFLINE ? '<p class="muted">В демо-версии на GitHub онлайна нет — он работает в полной версии с сервером.</p>' : `
         <p class="muted">Нажмите — и сервер найдёт соперника. Рейтинговая партия, на ход 2 минуты.</p>
+        <button class="resume-bar hidden" data-resume>⚡ У вас идёт партия в нарды — вернуться</button>
         <div class="n-seek"></div>
         <button class="btn primary big" data-seek>Найти соперника</button>
         <button class="btn ghost" data-room>🤝 Играть с другом по ссылке</button>`}
@@ -115,7 +123,10 @@ export function renderNardyLobby() {
     const seekBox = view.querySelector('.n-seek');
     const seekBtn = view.querySelector('[data-seek]');
     const roomBtn = view.querySelector('[data-room]');
+    const resume = view.querySelector('[data-resume]');
+    resume.addEventListener('click', () => activeNardy && go('nardyGame', { mode: 'online', game: activeNardy }));
     const draw = (html = '') => {
+      resume.classList.toggle('hidden', !activeNardy);
       seekBox.innerHTML = !net.connected ? '<div class="net-warn">Нет связи с сервером — переподключаемся…</div>' : html;
       seekBtn.disabled = !net.connected || seeking;
       roomBtn.disabled = !net.connected || seeking;
@@ -415,11 +426,13 @@ export function renderNardyGame(arg = {}) {
   function finishLocal(w, resigned = false) {
     const mars = !resigned && R.isMars(s, w);
     const n = names();
-    let delta = 0;
+    let delta = 0; let after = null;
     if (mode === 'bot') {
       const win = w === me;
       if (turnsPlayed >= 2) {
+        const before = net.rating('nardy');
         delta = net.reportBot(gid, bot.elo, win ? 1 : 0, 'nardy');
+        after = Math.max(100, before + delta);
       }
       markPlayedToday();
       over = { title: win ? 'Победа!' : 'Поражение', reason: resigned ? 'Вы сдались' : mars ? 'Марс! Соперник не снял ни одной шашки' : 'Все шашки сняты', win };
@@ -430,10 +443,10 @@ export function renderNardyGame(arg = {}) {
     }
     busy = false; roll = null;
     render();
-    showModal({ ...over, delta, mars });
+    showModal({ ...over, delta, after, mars });
   }
 
-  function showModal({ title, reason, win, delta, mars }) {
+  function showModal({ title, reason, win, delta, after, mars }) {
     if (!alive) return;
     const m = document.createElement('div');
     m.className = 'modal-back';
@@ -442,7 +455,7 @@ export function renderNardyGame(arg = {}) {
       <h2>${esc(title)}</h2>
       <p class="modal-reason">${esc(reason)}</p>
       ${mars ? '<p class="modal-trophy"><b>Марс</b> — победа с двойным перевесом</p>' : ''}
-      ${delta ? `<p class="modal-delta ${delta > 0 ? 'up' : 'down'}">Нарды: ${delta > 0 ? '+' : ''}${delta} → ★ ${net.rating('nardy')}</p>` : ''}
+      ${delta ? `<p class="modal-delta ${delta > 0 ? 'up' : 'down'}">Нарды: ${delta > 0 ? '+' : ''}${delta}${after != null ? ` → ★ ${after}` : ''}</p>` : ''}
       <div class="modal-btns">
         <button class="btn primary big" data-m="again">${isOnline ? 'Новая партия' : 'Сыграть ещё'}</button>
         <button class="btn link" data-m="close">Посмотреть доску</button>
@@ -488,10 +501,14 @@ export function renderNardyGame(arg = {}) {
 
   if (isOnline) {
     if (roll && s.turn === me) startMoving();
-    subs.push(net.on('nState', (m) => { if (m.game.id === og.id) applyServer(m.game, m.event); }));
-    subs.push(net.on('game', (m) => { if (m.game.id === og.id && m.game.status === 'active') applyServer(m.game, null); }));
-    subs.push(net.on('over', (m) => {
-      if (m.game.id !== og.id) return;
+    // события сервера обрабатываем строго по очереди: анимация хода не пересекается со следующим событием
+    let queue = Promise.resolve();
+    const enqueue = (fn) => { queue = queue.then(fn).catch((e) => console.error(e)); };
+    subs.push(net.on('nState', (m) => { if (m.game.id === og.id) enqueue(() => applyServer(m.game, m.event)); }));
+    subs.push(net.on('game', (m) => { if (m.game.id === og.id && m.game.status === 'active') enqueue(() => applyServer(m.game, null)); }));
+    subs.push(net.on('over', (m) => { if (m.game.id === og.id) enqueue(() => onOver(m)); }));
+    function onOver(m) {
+      if (!alive) return;
       og = m.game; s = m.game.nst;
       const w = m.game.result === '1-0' ? 'w' : 'b';
       const win = w === me;
@@ -501,8 +518,8 @@ export function renderNardyGame(arg = {}) {
       (win ? sfx.end : sfx.lose)();
       render();
       const aborted = m.game.moves.length < 2;
-      showModal({ ...over, delta: aborted ? 0 : (m.game.delta?.[me] ?? 0), mars: m.game.mars });
-    }));
+      showModal({ ...over, delta: aborted ? 0 : (m.game.delta?.[me] ?? 0), after: m.game.after?.[me] ?? null, mars: m.game.mars });
+    }
     subs.push(net.on('oppStatus', (m) => { toast(m.connected ? 'Соперник вернулся' : 'Соперник отключился — ждём до минуты'); }));
   }
 

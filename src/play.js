@@ -4,7 +4,7 @@ import { trophySvg, svgUrl } from './avatars.js';
 import { pieceUrl } from './pieces.js';
 import { store } from './storage.js';
 import { net } from './net.js';
-import { view, go, esc, tcPanelHtml, bindTcPanel, catOf, CAT_LABEL } from './ui.js';
+import { view, go, esc, tcPanelHtml, bindTcPanel, catOf, CAT_LABEL, rulesBox } from './ui.js';
 
 function colorPick(selected) {
   return `<div class="color-pick" role="radiogroup" aria-label="Цвет фигур">
@@ -70,6 +70,7 @@ export function renderBots() {
       </div>
       ${colorPick(st.color)}
       ${tcPanelHtml({ tc: st.tc, rated: st.rated, allowNone: true })}
+      ${rulesBox('chess')}
       <button class="btn primary big start-btn">Начать игру</button>
       <p class="setup-note"></p>
     </div>`;
